@@ -35,9 +35,39 @@ Sinks 是 Project Reactor 提供的一个强大的工具， Sink 是一种特殊
 
 ![img.png](img.png)
 
-
 ## One
+- asMono()：将 Sinks.One 转换为 Mono 类型，以便在响应式流中消费这个结果。
+  > 作用：将 Sinks.One 转换为 Mono 类型，这个 Mono 会订阅原始 Sinks.One 的事件，当 Sinks.One 发射值或者错误时，
+  > Mono 会将这些事件传递给订阅者。
 
-# Sinks 与 Flux
+  > 特性：1、冷序列，只有订阅者时才关联到 Sink.One 事件
+  > 
+  > 2、若 Sink.One 已完成（发射了值或者错误），后续订阅的 Mono 会立即收到已缓存的结果。
+  > 
+  > 3、若 Sink.One 未完成，Mono 的订阅者会等待，直到 Sink.One 触发事件或者被取消。
 
+- emitValue()
+  > 仅适合单线程、确定发射必然成功的场景，或希望通过异常强制暴露错误的调试场景，需谨慎使用，避免未捕获异常导致崩溃。
+- tryEmitValue()
+  > 更安全、灵活，适合大多数场景，尤其是多线程或需要处理发射失败的情况，通过返回值可明确判断状态并做针对性处理。
+
+ 区别：
+  >![img_1.png](img_1.png)
+  > emitValue() 和 tryEmitValue() 都是线程安全的，内部使用cas或锁保障，但多线程并发时，tryEmitValue需要手动处理异常。
+  > **实际开发中，优先选择 tryEmitValue()，除非有明确理由必须使用 emitValue()**。
+
+
+## EmitFailureHandler
+- FAIL_FAST: 不会执行重试，立即失败（快速失败处理器）
+
+## EmitResult
+- OK: 成功发射信号（值、错误或完成信号）
+- FAIL_TERMINATED：发射失败：因为 Sink 已提前终止（可能是正常完成或因错误终止）
+- FAIL_OVERFLOW：发射失败：因为 Sink 的缓冲容量不足（仅适用于有缓冲策略的 Sink）
+- FAIL_CANCELLED：发射失败：因为 Sink 被消费者中断（下游已取消订阅）
+- FAIL_NON_SERIALIZED：发射失败：因为发射操作未序列化（多线程并发访问非线程安全的 Sink 时）
+- FAIL_ZERO_SUBSCRIBER：发射失败：因为 Sink 从未被订阅，且没有缓冲信号的能力（如无缓冲的多播 Sink）
+
+
+# 其它
 > 通过 Sinks 实现需要注意到背压处理、缓存以及错误处理！！！！
