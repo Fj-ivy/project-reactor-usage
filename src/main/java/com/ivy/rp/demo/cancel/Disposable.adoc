@@ -4,8 +4,6 @@
 在 Project Reactor 中，Disposable 是用于**控制响应式流生命周期**的核心接口。主要作用是**取消订阅**，避免资源泄漏或不必要的计算继续执行。
 简单来说，它是“订阅关系的开关” - 通过 dispose() 方法可以主动终止流的执行。
 
-如果需要管理多个 Disposable 则需要使用 CompositeDisposable 批量管理
-
 === 核心作用
 
 * 主动取消订阅：当不在需要流的结果时（如用户关闭界面、超时），调用 dispose() 终止流。避免后续操作（IO操作、计算）继续执行。
@@ -19,5 +17,66 @@
 == 场景示例
 
 ```java
+import reactor.core.Disposable;
+import reactor.core.publisher.Flux;
+
+import java.time.Duration;
+
+public class DisposableCancelExample {
+    public static void main(String[] args) throws InterruptedException {
+        // 创建一个持续发射数据的流
+        Flux<Long> dataStream = Flux.interval(Duration.ofMillis(300))
+                .doOnCancel(() -> {
+                    System.out.println("===== 检测到流被取消 =====");
+                    // 创建异常并打印堆栈，用于追踪取消源头
+                    new Exception("取消操作追踪点").printStackTrace();
+                    System.out.println("=========================");
+                })
+                .doOnNext(value -> System.out.println("发射数据: " + value));
+
+        // 模拟可能的取消场景
+        Disposable disposable = dataStream.subscribe(
+                value -> {
+                    // 场景1: 业务逻辑主动取消
+                    if (value >= 2) {
+                        System.out.println("业务逻辑决定取消订阅");
+//                        disposable.dispose();
+                    }
+                },
+                error -> System.err.println("错误: " + error),
+                () -> System.out.println("流正常完成")
+        );
+
+        disposable.dispose();
+
+        Thread.sleep(2000);
+    }
+}
 
 ```
+
+== Disposable.Composite
+在 Project Reactor 中，Disposable.Composite 是 Disposable 一个子接口，用于管理多个 Disposable 实例的集合，提供了统一的方式来跟踪、添加
+和一次性取消多个订阅。它解决了需要手动管理多个独立 Disposable 时的繁琐问题，尤其适合在复杂场景中统一释放资源。
+
+=== 核心作用：
+聚合多个 Disposable /统一取消 /动态管理
+
+注意：线程安全（可并发调用 add/remove/dispose）/添加已取消的dispose时允许的/dispose幂等
+
+=== 子类
+- ListCompositeDisposable
+
+== Disposable.Swap
+在 Project Reactor 中，Disposable.Swap 是 Disposable 的一个子接口，其核心作用是管理一个可替换的 Disposable 实例。允许在运行时动态替换被管理
+的 Disposable，并自动取消旧的实例。它解决了“需要动态更新订阅或资源”，同时确保旧资源被正确释放的场景。
+
+核心特性
+
+- 单一性：内部仅持有一个 Disposable 实例
+- 可替换性：通过 swap 方法替换内部的 Disposable，替换后旧的自动取消
+- 原子性：替换操作是线程安全的，适合多线程场景
+
+注意：避免空替换
+
+image::img/image-2025-10-28-10-18-10-932.png[]

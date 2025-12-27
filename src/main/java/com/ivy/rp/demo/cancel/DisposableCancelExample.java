@@ -34,8 +34,4 @@ public class DisposableCancelExample {
 
         Thread.sleep(2000);
     }
-
-    public static void autoDispose(Disposable disposable) {
-
-    }
 }

@@ -151,6 +151,29 @@ from类的方法主要是将源头操作类型（同步 / 异步、有返回值 
 
 ## using/usingWhen/when ！！！！
 
+## flatMap/flatMapMany
+- map
+  简单的同步转换，比如：基础类型转换、对象属性映射、简单逻辑处理（字符串拼接、大小写转换）等。
+ > 同步、一对一地转换，不改变流的结果和异步特性
+- flatMapMany
+ 该方法是 Mono 和 Flux 都提供的一个操作符，其核心作用是将上游发射的单个元素转换为一个 Flux 流，并将
+ 这个 Flux 中的所有元素 “平铺” 到下游的流中。
+ > 简单说：“当个元素” -> "多个元素的序列"
+
+ > 使用场景：
+ > - 比如查询用户的订单（一个用户可能有多个订单）
+ > - Mono<List<String>> -> Flux<String> 相当于 fromIterable()
+
+- flatMap
+  将流中的每个元素转换为另一个流。乱序处理上游元素
+- concatMap
+  将流中的每个元素转换为另一个流。严格按照上游元素的顺序处理子流
+
+总结：flatMap 和 concatMap 核心作用都是将上游接收元素，通过一个函数转换为另外一个元素。
+![img.png](img/img.png)
+使用建议：
+- 优先使用 flatMap，但是如果需要严格保证顺序或者流之间有依赖关系的，则使用 concatMap
+
 ## zip
 zip 操作符用于组合多个响应式流（Mono/Flux），核心作用，等待所有流都发出元素后，将这些元素按顺序组合成一个新的对象。
 
@@ -318,3 +341,16 @@ Interval 方法是**周期性发射递增长整数**的工厂方法。
 - Flux.interval(Duration period)	                按 period 间隔发射元素，初始延迟为 0
 - Flux.interval(Duration delay, Duration period)	先延迟 delay 时间，再按 period 间隔发射元素
 - Flux.interval(Duration delay, Duration period, Scheduler scheduler)	指定延迟、间隔和执行线程池
+
+
+## replay
+用于创建一个可重放的流，它能缓存已发射的数据，让后续订阅者也能获取到订阅已发射的数据。
+- 核心特性
+  - 缓存已发射的数据（缓存大小可配置）
+  - 新订阅者会先收到缓存的历史数据，在接受新数据
+  - 可通过参数控制缓存的大小或时间窗口
+- 使用场景
+  - 多个订阅者共享历史数据
+  - 延迟订阅者补全数据
+  - 避免重复计算
+

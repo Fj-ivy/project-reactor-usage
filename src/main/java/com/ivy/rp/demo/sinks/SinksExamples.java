@@ -6,24 +6,24 @@ import reactor.core.publisher.Sinks;
 
 public class SinksExamples {
     public static void main(String[] args) throws InterruptedException {
-        SinkOneExample()
-                .subscribe(
-                        value -> System.out.println("Received: " + value),
-                        e -> System.err.println("Error: " + e.getMessage()),
-                        () -> System.out.println("Sink.One 完成")
-                );
-
-        Flux<Integer> flux = sinkManyUnicastExample();
-        flux.subscribe(value -> System.out.println("订阅者1: Received value " + value),
-                e -> System.err.println("订阅者1: Error: " + e.getMessage()),
-                () -> System.out.println("订阅者1: Sink.Many 完成"));
-
-        // 无法订阅
-        flux.subscribe(value -> System.out.println("订阅者2: Received value " + value),
-                e -> System.err.println("订阅者2: Error: " + e.getMessage()),
-                () -> System.out.println("订阅者2: Sink.Many 完成"));
-
-        Thread.sleep(1500);
+//        SinkOneExample()
+//                .subscribe(
+//                        value -> System.out.println("Received: " + value),
+//                        e -> System.err.println("Error: " + e.getMessage()),
+//                        () -> System.out.println("Sink.One 完成")
+//                );
+//
+//        Flux<Integer> flux = sinkManyUnicastExample();
+//        flux.subscribe(value -> System.out.println("订阅者1: Received value " + value),
+//                e -> System.err.println("订阅者1: Error: " + e.getMessage()),
+//                () -> System.out.println("订阅者1: Sink.Many 完成"));
+//
+//        // 无法订阅
+//        flux.subscribe(value -> System.out.println("订阅者2: Received value " + value),
+//                e -> System.err.println("订阅者2: Error: " + e.getMessage()),
+//                () -> System.out.println("订阅者2: Sink.Many 完成"));
+//
+//        Thread.sleep(1500);
 
         Flux<String> stringFlux = sinkManyMulticastExample();
 
@@ -31,14 +31,14 @@ public class SinksExamples {
                 e -> System.err.println("订阅者1: Error: " + e.getMessage()),
                 () -> System.out.println("订阅者1: Sink.Many 完成"));
 
-        stringFlux.subscribe(value -> System.out.println("订阅者2: Received value " + value),
-                e -> System.err.println("订阅者2: Error: " + e.getMessage()),
-                () -> System.out.println("订阅者2: Sink.Many 完成"));
+//        stringFlux.subscribe(value -> System.out.println("订阅者2: Received value " + value),
+//                e -> System.err.println("订阅者2: Error: " + e.getMessage()),
+//                () -> System.out.println("订阅者2: Sink.Many 完成"));
 
-        Flux<Long> replayflux = sinkReplayExample();
-        replayflux.subscribe(System.out::println);
-        Thread.sleep(2000);
-        replayflux.subscribe(System.out::println);
+//        Flux<Long> replayflux = sinkReplayExample();
+//        replayflux.subscribe(System.out::println);
+//        Thread.sleep(2000);
+//        replayflux.subscribe(System.out::println);
 
     }
 

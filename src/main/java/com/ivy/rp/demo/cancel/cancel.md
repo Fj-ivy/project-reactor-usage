@@ -18,6 +18,7 @@ disposable.dispose(); // 这里会触发cancelled=true
 操作符自动取消：如take(n)、takeUntil()等操作符在满足条件时自动取消。
 - take(n)：获取前 n 个元素后自动取消
 - take(Duration)：在指定时间内获取元素，超时后取消
+- takeUntil(Predicate<? super T> predicate): 直到满足某个条件时取消
 - first()/last()：获取第一个 / 最后一个元素后取消
 - timeout(Duration)：超时未收到元素则取消并触发错误
 
@@ -66,3 +67,14 @@ flux.takeUntil(condition) // 满足条件时自动取消
 ## 资源清理
 - doFinally
 - using/usingWhen
+
+
+｜操作符 ｜作用｜
+- doOnCancel(Runnable) -> 仅在取消时执行清理逻辑
+- doFinally(SignalType type-> {}) -> 在流终止（完成/出错/取消）时执行
+- using()/usingWhen -> 声明式资源管理（类似 try-with-resource）
+- onCancelResume -> 取消时切换到备用流
+
+热流和冷流的取消
+- 热流取消（share/ConnectableFlux） -> 仅取消当前订阅者，不影响其他订阅者
+- 冷流取消（just/create）-> 取消源头，全部终止

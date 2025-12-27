@@ -1,0 +1,159 @@
+= AsciiDoc Article Title
+Firstname Lastname <author@asciidoctor.org>
+3.0, July 29, 2022: AsciiDoc article template
+:toc:
+:icons: font
+:url-quickref: https://docs.asciidoctor.org/asciidoc/latest/syntax-quick-reference/
+
+Content entered directly below the header but before the first section heading is called the preamble.
+
+== transform
+在 Project Reactor 中 transform 是一个元操作符（meta-operator），核心作用是 「 动态包装/修改整个流的操作链 」，而非改变流内元素的处理逻辑。
+
+- 核心特性
+
+本质：流的 " 模版化包装 "
+transform 接收一个 Function<Flux<T>,Flux<R>> 或者 Function<Mono<T>,Mono<R>>, 入参数当前流，返回一个新的流。
+
+- 特点
+
+1. 「 懒执行 」：包装逻辑在流订阅时才生效，而非声明时。
+2. 「 复用性 」：可封装通用的流处理逻辑（如超时、日志、异常处理），批量应用到多个流。
+3. 「 不改变元素顺序 」：仅包装操作链，流内元素的处理顺序仍遵循 Reactor 原生规则。
+
+=== 核心使用场景
+1. 封装通用流处理逻辑（最常用）
+
+比如多个流都需要添加超时、日志、异常处理，用 transform 封装后复用，避免代码重复
+```java
+Function<Flux<String>, Flux<String>> commonWrapper = flux ->
+    flux.timeout(Duration.ofSeconds(5)) // 通用超时
+        .doOnNext(s -> log.info("处理元素: {}", s)) // 通用日志
+        .onErrorResume(e -> Flux.empty()); // 通用异常处理
+
+Flux.just("a", "b", "c")
+    .transform(commonWrapper) // 包装整个流
+    .subscribe();
+```
+
+2. 动态切换操作链
+
+根据运行条件选择不同的处理逻辑，transform 是 “运行时决策”，而非声明
+
+```java
+Function<Flux<Integer>, Flux<Integer>> dynamicWrapper = flux -> {
+    if (isDebugMode()) { // 根据条件处理不同逻辑
+        return flux.doOnNext(i -> log.debug("debug: {}", i));
+    } else {
+        return flux.doOnNext(i -> log.info("info: {}", i));
+    }
+};
+```
+
+== defer
+在 Project Reactor 中用于延迟 Publisher 实例化与订阅逻辑执行的操作符，核心作用时保证每次订阅时都会生成一个全新的 Publisher 实例。
+
+- 核心特性
+
+1. 「 懒加载创建 Publisher 」：defer 接收一个 Supplier<? extends Publisher<T>> 作为参数，这个 Publisher 不会在 defer 调用时执行，
+而是延迟到每次订阅发生时才被调用，生成新的 Publisher。 这与 Flux.just() 即时实例化行为形成鲜明对比。
+
+2. 「 解决状态共享问题 」：对于有状态的 Publisher （如：包含时间，随机数，外部连接等动态内容的 Publisher），defer 可以避免多个订阅者共享同一个
+ Publisher 实例的状态。
+```java
+// 反例：非defer，多次订阅获取同一时间（定义时已固化）
+Flux<Long> nonDeferTime = Flux.just(System.currentTimeMillis());
+nonDeferTime.subscribe(t -> System.out.println("非defer-1: " + t)); // 如 1740000000000
+Thread.sleep(1000);
+nonDeferTime.subscribe(t -> System.out.println("非defer-2: " + t)); // 仍 1740000000000
+
+// 正例：defer，每次订阅重新生成时间
+Flux<Long> deferTime = Flux.defer(() -> Flux.just(System.currentTimeMillis()));
+deferTime.subscribe(t -> System.out.println("defer-1: " + t)); // 如 1740000001000
+Thread.sleep(1000);
+deferTime.subscribe(t -> System.out.println("defer-2: " + t)); // 如 1740000002000
+
+```
+
+== deferContextual
+在 Project Reactor 中 deferContextual 用于延迟创建 Publisher 并关联上下文（Context）的核心操作。
+解决了 「 上下文感知的延迟初始化 」的问题- 它会在订阅时捕获当前上下文，并将其传递给创建 Publisher 的工厂函数，
+确保 Publisher 能访问到订阅时的上下文信息。
+
+=== 核心特性
+- 延迟执行：不会在声明时执行，而是在订阅时才执行。
+- 上下文感知：订阅时自动捕获当前 ContextView 并传入工厂函数，让创建的 Publisher 能基于上下文动态生成。
+- 每次订阅独立：每次订阅都会重新执行工厂函数，生成新的 Publisher 实例。
+
+示例
+```java
+ Mono<String> dynamicMono = Mono.deferContextual(contextView -> {
+            // 从上下文读取key为"userId"的值
+            String userId = contextView.get("userId");
+            // 基于userId动态生成数据
+            return Mono.just("Hello, user: " + userId);
+        });
+
+        // 订阅时注入上下文，并消费结果
+        dynamicMono
+            .contextWrite(Context.of("userId", "1001")) // 注入上下文
+            .subscribe(result -> System.out.println(result)); // 输出：Hello, user: 1001
+
+        // 不同订阅注入不同上下文，生成不同结果
+        dynamicMono
+            .contextWrite(Context.of("userId", "1002"))
+            .subscribe(result -> System.out.println(result)); // 输出：Hello, user: 1002
+```
+
+典型的应用场景
+
+- 上下文传递的动态数据源
+- 上下文驱动的重试或超时配置
+- 上下文隔离（每次订阅独立）
+
+== 热流/冷流
+在 Project Reactor 中 Flux 和 Mono 按订阅行为和数据生产方式分为 冷流（Cold Stream）和热流（Hot Stream），
+二者的核心差异在于 「 数据生成是否与订阅绑定 」。
+
+.冷流与热流的区别
+|===
+|维度|冷流（Cold Stream） | 热流（Hot Stream）
+
+|数据生成时机
+|订阅时才开始生产数据（懒加载）
+|独立于订阅，提前/持续生产数据（主动推送）
+
+|订阅者独立性
+|每个订阅者获取完整且独立的数据流
+|所有订阅者共享同一数据流，晚订阅者会丢失之前的数据
+
+|声明周期
+|随订阅创建，随数据流结束销毁
+|独立于订阅存在，可提前启动、延迟销毁
+
+|典型实现
+|Flux.just()/Flux.fromIterable()/Flux.generate()
+|Flux.share()/Flux.publish()/ConnectableFlux
+
+|资源消耗
+|多订阅者会重复生产数据（可能重复IO/计算）
+|单例生产数据，多订阅者共享（节省资源）
+|===
+
+- 冷热转换
+
+.冷热转换
+|===
+|转换方向 |方法|适用场景|典型场景
+
+|冷 ->  热
+|share()/publish()/ConnectableFlux
+|多订阅者共享同一数据流
+|HTTP请求、DB查询、按需计算
+
+|热 -> 冷
+|flux.collectList()
+|捕获热流快照，转为冷流复用
+|实时监控、事件总线、广播
+
+|===
